@@ -1,0 +1,36 @@
+# Game data — never commit copyrighted content. Users supply their own disc image.
+game/
+*.bin
+*.cue
+*.iso
+*.zip
+*.cab
+*.exe
+*.dll
+
+# Build output
+build/
+out/
+
+# Ghidra project and analysis exports (derived from game code)
+ghidra/
+analysis/
+
+# Python environment
+.venv/
+__pycache__/
+
+# Generated C (derived from game code)
+gen/
+run.log
+
+# Third-party binaries (downloaded)
+third_party/
+
+# Published playable build (derived from game code)
+play/
+
+# Local logs, screenshots and the player's own settings (written by the launcher)
+*.log
+settings.ini
+buildshots/

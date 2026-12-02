@@ -1,0 +1,2 @@
+/* taz.exe resources: the recomp icon (assets/taz_icon.ico, from assets/taz_icon.svg via tools/svg_to_ico.py) */
+1 ICON "../assets/taz_icon.ico"
