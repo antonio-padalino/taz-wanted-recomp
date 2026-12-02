@@ -2,8 +2,34 @@
 
 Static recompilation of *Taz: Wanted* (PC, 2002) to a modern native executable.
 
-This repository contains **code only**. You must provide your own image of the original
-disc; place it under `game/` (ignored by git).
+This repository contains **code only**: no game code, data or art. You need your own copy of the
+original PC disc; the setup builds everything from it.
+
+## Quick start
+
+1. Install [Python 3.10+](https://www.python.org) and [MSYS2](https://www.msys2.org). In an MSYS2
+   shell, install the compiler and build tools:
+
+   ```sh
+   pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-libiconv
+   ```
+
+2. From this folder, point the setup at your disc: an image (`.bin`/`.cue`/`.iso`) or the
+   mounted CD drive.
+
+   ```sh
+   python setup_game.py --disc path/to/TazWanted.cue --shortcut
+   ```
+
+   It extracts the disc, recreates the installed game, analyses and lifts `TAZ.EXE` to C,
+   builds it, fetches DXVK and publishes the result to `play/` (about 5 minutes; reruns skip
+   finished steps). `--shortcut` adds a Desktop shortcut.
+
+3. Play: `play/launcher.exe` (settings, then Play). F9 in game opens the effects / camera menu.
+
+Optional: HD textures (Real-ESRGAN upscales of the game's own textures, which never leave your
+PC) are made with `tools/hd_textures.py` after collecting the textures with the level tour; see
+"Level tour" and the HD textures entry under "Graphics enhancements".
 
 ## Target
 
@@ -17,38 +43,39 @@ disc; place it under `game/` (ignored by git).
 
 ## Toolchain
 
-- **Ghidra 12.1.4** (`%LOCALAPPDATA%\Programs\ghidra_12.1.4_PUBLIC`), run with JDK 21 (Temurin).
-  Ghidra's script loader fails under JDK 24.
-- **MSYS2 UCRT64**: GCC, CMake, Ninja.
-- **unshield 1.6.2** (`%LOCALAPPDATA%\Programs\unshield`), built from source with `-std=gnu17`.
+- **MSYS2 UCRT64**: GCC, CMake, Ninja (and zlib, libiconv for unshield).
+- **unshield 1.6.2**: `setup_game.py` builds it from source into `third_party/unshield` when none
+  is installed (with `-std=gnu17`: GCC 16's default C23 breaks it).
+- **Ghidra 12.1.4** with JDK 21 (Temurin): only for research (`tools/ghidra_scripts/Decompile.java`).
+  The build no longer needs it: its function entry points are kept as addresses in
+  `config/taz_seeds.txt`, and `analyze.py` with those seeds reproduces the Ghidra-seeded
+  `cfg.json` byte for byte.
 
 ## Pipeline
 
+What `setup_game.py` runs, step by step:
+
 ```sh
-# 1. Disc image -> files
+# 1. Disc image -> files (raw .bin or .iso)
 python -I tools/iso_list.py game/disc/TazWanted.bin --extract game/disc_files
 
 # 2. InstallShield cabinets -> installed game layout
 unshield -d game/installed x game/disc_files/SETUP/DATA1.HDR
+.venv/Scripts/python -I tools/make_install.py
 
-# 3. Ghidra analysis -> analysis/functions.csv, analysis/imports.csv
-analyzeHeadless ghidra TazWanted -import game/disc_files/TAZ.EXE -overwrite \
-    -scriptPath tools/ghidra_scripts -postScript ExportAnalysis.java analysis
-```
-
-```sh
-# 4. Disassembly + control-flow recovery -> analysis/cfg.json (and the Bink DLL's)
-.venv/Scripts/python -I tools/analyze.py game/disc_files/TAZ.EXE --ghidra analysis/functions.csv
+# 3. Disassembly + control-flow recovery -> analysis/cfg.json (and the Bink DLL's)
+.venv/Scripts/python -I tools/analyze.py game/disc_files/TAZ.EXE --seeds config/taz_seeds.txt
 .venv/Scripts/python -I tools/analyze.py game/c_drive/TazWanted/binkw32.dll \
-    --seeds analysis_seeds_binkw32.txt --out analysis/binkw32/cfg.json
-.venv/Scripts/python -I tools/analyze.py game/disc_files/TAZ.EXE --ghidra analysis/functions.csv --dump 0x5e908c
+    --seeds none --out analysis/binkw32/cfg.json
+.venv/Scripts/python -I tools/analyze.py game/disc_files/TAZ.EXE --seeds config/taz_seeds.txt --dump 0x5e908c
 ```
 
+`config/taz_seeds.txt` came from a Ghidra auto-analysis (`ExportAnalysis.java`, `--ghidra
+analysis/functions.csv`); without seeds, recursive descent alone finds 6,720 of the 7,331 functions.
 For DLLs, exports are seeds and the relocation table gives the exact set of code pointers
 (no float lookalikes), so `binkw32.dll` reaches 96% coverage without Ghidra.
 
-Python deps: `python -m venv .venv && .venv/Scripts/python -m pip install iced-x86` (plus `numpy pillow` for
-`tools/hd_textures.py`).
+Python deps: `python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt`.
 
 ## Tools
 

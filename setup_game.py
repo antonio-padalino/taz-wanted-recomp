@@ -10,7 +10,8 @@ Steps (each one is skipped when its output already exists; --clean redoes them a
   1. Python environment  .venv with requirements.txt
   2. disc files          game/disc_files              (tools/iso_list.py, or a copy)
   3. installer           game/installed               (unshield; built from source if missing)
-  4. installed layout    game/c_drive/TazWanted       (tools/make_install.py)
+  4. installed layout    game/c_drive/TazWanted       (tools/make_install.py; your save lives here,
+                                                       --clean never touches it)
   5. analysis            analysis/cfg.json, analysis/binkw32/cfg.json   (tools/analyze.py)
   6. lifting             gen/*.c                      (tools/lift.py)
   7. build               build/taz.exe, build/launcher.exe   (CMake + Ninja, MSYS2 UCRT64)
@@ -52,7 +53,9 @@ def step(n, text):
 
 def run(cmd, env=None, cwd=ROOT):
     print("  > " + " ".join(f'"{c}"' if " " in c else c for c in cmd), flush=True)
-    r = subprocess.run(cmd, cwd=cwd, env=env)
+    # Windows looks programs up on this process's PATH, not env's: resolve against env's
+    exe = shutil.which(cmd[0], path=(env or os.environ).get("PATH")) or cmd[0]
+    r = subprocess.run([exe] + cmd[1:], cwd=cwd, env=env)
     if r.returncode:
         sys.exit(f"\nfailed (exit code {r.returncode}): {' '.join(cmd)}")
 
@@ -118,8 +121,9 @@ def main():
     ucrt = msys2()
     env = dict(os.environ, PATH=ucrt + os.pathsep + os.environ.get("PATH", ""))
     if args.clean:
-        for d in ("game/disc_files", "game/installed", "game/c_drive/TazWanted", "analysis/cfg.json",
-                  "analysis/binkw32", "gen", "build"):
+        # never game/c_drive: the save game and taz.dat live there
+        for d in ("game/disc_files", "game/installed", "analysis/cfg.json", "analysis/binkw32/cfg.json",
+                  "gen", "build"):
             full = p(*d.split("/"))
             if os.path.isdir(full):
                 shutil.rmtree(full)
@@ -169,7 +173,8 @@ def main():
                 extract(download(url, name + ".tar.gz"), p("third_party"))
             bdir = p("third_party", name, "build")
             run(["cmake", "-S", src, "-B", bdir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-                 "-DCMAKE_C_FLAGS=-std=gnu17", "-DCMAKE_INSTALL_PREFIX=" + p("third_party", "unshield")], env)
+                 "-DCMAKE_C_FLAGS=-std=gnu17", "-DBUILD_STATIC=ON", "-DUSE_OUR_OWN_MD5=ON",
+                 "-DCMAKE_INSTALL_PREFIX=" + p("third_party", "unshield")], env)
             run(["cmake", "--build", bdir, "--target", "install"], env)
             unshield = p("third_party", "unshield", "bin", "unshield.exe")
         run([unshield, "-d", p("game", "installed"), "x", p("game", "disc_files", "SETUP", "DATA1.HDR")], env)
