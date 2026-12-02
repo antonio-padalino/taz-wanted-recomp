@@ -1,5 +1,5 @@
 """Rasterize an icon SVG into a multi-size Windows .ico (16..256 px), anti-aliased by 8x
-supersampling. Handles what tools/trace_icon.py and the tile icon use: a viewBox (any origin),
+supersampling. Handles what tools/make_icon.py writes: a viewBox (any origin),
 filled <rect> elements (rounded with rx), and <path> elements with absolute M/L/C/Z and even-odd
 fill; a clip-path that references a rect clips the path to it. Colours come from fill="#rrggbb".
 

@@ -1,6 +1,16 @@
-# taz-wanted-recomp
+<p align="center"><img src="assets/taz_icon.svg" width="128" alt="whirlwind icon"></p>
 
-Static recompilation of *Taz: Wanted* (PC, 2002) to a modern native executable.
+<h1 align="center">Taz: Wanted — Native PC Recompilation</h1>
+
+<p align="center"><b>The 2002 PC game, statically recompiled from x86 to C and rebuilt as a modern 64-bit Windows program</b><br>
+widescreen · HD textures · ink outlines and shadows · controller support · camera options · built from your own disc</p>
+
+*Taz: Wanted* (Blitz Games, Infogrames, 2002) runs here without emulation: every function of the original
+`TAZ.EXE` (and its Bink video DLL) is translated to C by the lifter in `tools/`, and a runtime in
+`runtime/` stands in for Windows, Direct3D 8 (through DXVK), DirectInput and DirectSound. On top of
+the faithful port come quality-of-life and visual extras: Hor+ widescreen, MSAA, optional AI-upscaled
+HD textures, cel-shaded ink outlines, character shadows, post effects, XInput controllers and a
+modern third-person camera.
 
 This repository contains **code only**: no game code, data or art. You need your own copy of the
 original PC disc; the setup builds everything from it.
@@ -245,12 +255,10 @@ keyboard, so a player using the PC at the same time also steers the test run.
 
 ### Playing
 
-Icon: `assets/taz_icon.svg` is the master artwork (traced with `tools/trace_icon.py`, square,
-black); `assets/taz_icon_tile.svg` is the icon: that face at 75% of its width, cut just below the
-upper teeth (52.5% of its height), on a yellow rounded tile so it reads at taskbar size and on dark
-backgrounds → `assets/taz_icon.ico` (`tools/svg_to_ico.py`, 16–256 px), embedded in `taz.exe` (`runtime/taz.rc`,
-used for the game window) and `launcher.exe` (`launcher/launcher.rc`); the Desktop shortcut takes
-its icon from `play/taz_icon.ico` (copied there by `publish_build.py`).
+Icon: `assets/taz_icon.svg`, a whirlwind on a yellow rounded tile drawn by `tools/make_icon.py`
+(original artwork) → `assets/taz_icon.ico` (`tools/svg_to_ico.py`, 16–256 px), embedded in `taz.exe`
+(`runtime/taz.rc`, used for the game window) and `launcher.exe` (`launcher/launcher.rc`); the Desktop
+shortcut takes its icon from `play/taz_icon.ico` (copied there by `publish_build.py`).
 
 Start **`play/launcher.exe`** (the Desktop shortcut points to it). It edits the settings and
 starts `play/taz.exe`, the latest build verified playable (history in `play/BUILDS.txt`,
@@ -637,3 +645,10 @@ VirtualAlloc `0x40000000–0x70000000`, TEB/PEB `0x7FFDE000`, fake import addres
 - [ ] Remaining instructions: MMX/SSE/3DNow! (1.8%, on CPU-dispatched paths), FNSAVE/FRSTOR
 - [ ] SEH / C++ exceptions (`RaiseException`/`RtlUnwind` currently stop with an error)
 - [ ] `LOCK`-prefixed instructions are lifted non-atomically
+
+## Legal
+
+This is an unofficial fan project for preservation and research. It is not affiliated with or
+endorsed by Warner Bros., Atari (formerly Infogrames) or Blitz Games. *Taz*, *Looney Tunes* and
+*Taz: Wanted* are trademarks of their respective owners. The repository contains no code, data or
+art from the game: everything is built locally from a disc you own.

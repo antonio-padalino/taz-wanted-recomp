@@ -25,6 +25,6 @@ if %CODE% NEQ 0 (
     echo ------------------------------------------------------------------
     powershell -NoProfile -Command "Get-Content -Tail 12 'play\last_run.log'"
     echo ------------------------------------------------------------------
-    echo Send this output ^(or the whole log^) to Claude to get it fixed.
+    echo To report it, open an issue on the project page with this output ^(or the whole log^).
     pause
 )
