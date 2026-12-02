@@ -1,4 +1,5 @@
-"""List (and optionally extract) the ISO 9660 file system of a raw MODE1/2352 CD image.
+"""List (and optionally extract) the ISO 9660 file system of a CD image (raw MODE1/2352 .bin or
+2048-byte-sector .iso).
 
 Read-only on the image.
 
@@ -19,11 +20,16 @@ DATA_SIZE = 2048
 class Image:
     def __init__(self, path):
         self.f = open(path, "rb")
+        # raw MODE1/2352 (.bin) or plain 2048-byte sectors (.iso): find the volume descriptor
+        self.sector, self.offset = RAW_SECTOR, DATA_OFFSET
+        self.f.seek(16 * RAW_SECTOR + DATA_OFFSET + 1)
+        if self.f.read(5) != b"CD001":
+            self.sector, self.offset = DATA_SIZE, 0
 
     def read(self, lba, length):
         out = bytearray()
         while len(out) < length:
-            self.f.seek(lba * RAW_SECTOR + DATA_OFFSET)
+            self.f.seek(lba * self.sector + self.offset)
             out += self.f.read(DATA_SIZE)
             lba += 1
         return bytes(out[:length])
