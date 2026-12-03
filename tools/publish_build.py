@@ -25,7 +25,9 @@ def main():
     launcher = os.path.join(ROOT, "build", "launcher.exe")
     if os.path.exists(launcher):
         shutil.copy2(launcher, os.path.join(play, "launcher.exe"))
-    icon = os.path.join(ROOT, "assets", "taz_icon.ico")      # the Desktop shortcut's icon
+    icon = os.path.join(ROOT, "local", "icon.ico")           # the Desktop shortcut's icon: your own
+    if not os.path.exists(icon):                              # (git-ignored) or the project's
+        icon = os.path.join(ROOT, "assets", "taz_icon.ico")
     if os.path.exists(icon):
         shutil.copy2(icon, os.path.join(play, "taz_icon.ico"))
 

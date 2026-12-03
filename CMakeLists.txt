@@ -8,7 +8,18 @@ file(GLOB GEN_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/gen/*.c)
 file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/*.c)
 
 enable_language(RC)
-add_executable(taz ${RT_SOURCES} ${GEN_SOURCES} runtime/taz.rc)   # taz.rc: the recomp icon
+# Icon of taz.exe and launcher.exe: assets/taz_icon.ico, or your own local/icon.ico if present
+# (git-ignored; re-run cmake after adding or removing it)
+set(ICON ${CMAKE_SOURCE_DIR}/assets/taz_icon.ico)
+if(EXISTS ${CMAKE_SOURCE_DIR}/local/icon.ico)
+    set(ICON ${CMAKE_SOURCE_DIR}/local/icon.ico)
+endif()
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/taz_res.rc CONTENT "1 ICON \"${ICON}\"\n")
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/launcher_res.rc
+     CONTENT "1 24 \"${CMAKE_SOURCE_DIR}/launcher/launcher.manifest\"\n1 ICON \"${ICON}\"\n")
+set_source_files_properties(${CMAKE_BINARY_DIR}/taz_res.rc ${CMAKE_BINARY_DIR}/launcher_res.rc
+                            PROPERTIES OBJECT_DEPENDS ${ICON})
+add_executable(taz ${RT_SOURCES} ${GEN_SOURCES} ${CMAKE_BINARY_DIR}/taz_res.rc)
 target_include_directories(taz PRIVATE runtime gen)
 target_compile_options(taz PRIVATE
     -O1 -g -fno-strict-aliasing -fwrapv
@@ -18,6 +29,6 @@ target_link_options(taz PRIVATE -Wl,--stack,67108864)
 target_link_libraries(taz PRIVATE m uuid dinput8 dxguid winmm dsound)
 
 # Settings launcher (edits taz.dat and settings.ini, starts taz.exe from its own folder)
-add_executable(launcher WIN32 launcher/launcher.c launcher/launcher.rc)
+add_executable(launcher WIN32 launcher/launcher.c ${CMAKE_BINARY_DIR}/launcher_res.rc)
 target_compile_options(launcher PRIVATE -O2 -Wall)
 target_link_libraries(launcher PRIVATE comctl32 shell32)

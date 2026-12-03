@@ -34,3 +34,6 @@ play/
 *.log
 settings.ini
 buildshots/
+
+# Your own overrides, never uploaded (local/icon.ico replaces the project icon in your builds)
+local/

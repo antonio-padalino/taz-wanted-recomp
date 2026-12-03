@@ -256,9 +256,11 @@ keyboard, so a player using the PC at the same time also steers the test run.
 ### Playing
 
 Icon: `assets/taz_icon.svg`, a whirlwind on a yellow rounded tile drawn by `tools/make_icon.py`
-(original artwork) → `assets/taz_icon.ico` (`tools/svg_to_ico.py`, 16–256 px), embedded in `taz.exe`
-(`runtime/taz.rc`, used for the game window) and `launcher.exe` (`launcher/launcher.rc`); the Desktop
-shortcut takes its icon from `play/taz_icon.ico` (copied there by `publish_build.py`).
+(original artwork) → `assets/taz_icon.ico` (`tools/svg_to_ico.py`, 16–256 px). CMake writes the
+resource scripts (`build/taz_res.rc`, `build/launcher_res.rc`) that embed it in `taz.exe` (the game
+window) and `launcher.exe`, and `publish_build.py` copies it to `play/taz_icon.ico` for the Desktop
+shortcut. To use your own icon in your builds, put it at `local/icon.ico` (git-ignored, never
+uploaded) and re-run CMake: both take it instead.
 
 Start **`play/launcher.exe`** (the Desktop shortcut points to it). It edits the settings and
 starts `play/taz.exe`, the latest build verified playable (history in `play/BUILDS.txt`,
