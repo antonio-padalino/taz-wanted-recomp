@@ -646,6 +646,12 @@ VirtualAlloc `0x40000000–0x70000000`, TEB/PEB `0x7FFDE000`, fake import addres
 - [ ] SEH / C++ exceptions (`RaiseException`/`RtlUnwind` currently stop with an error)
 - [ ] `LOCK`-prefixed instructions are lifted non-atomically
 
+## License
+
+The project's own code (lifter, runtime, launcher, tools) is under the [MIT License](LICENSE).
+It does not cover the game, which stays the property of its owners, nor the third-party
+components the setup downloads (DXVK, unshield), which keep their own licenses.
+
 ## Legal
 
 This is an unofficial fan project for preservation and research. It is not affiliated with or
