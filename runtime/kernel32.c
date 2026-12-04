@@ -84,12 +84,20 @@ IMPORT(KERNEL32, GetCurrentThreadId)  { RETURN_STDCALL(0, GetCurrentThreadId());
 
 IMPORT(KERNEL32, ExitProcess) {
     logf_("[recomp] ExitProcess(%u)\n", ARG(0));
+#ifdef _WIN32
     exit((int)ARG(0));
+#else
+    ExitProcess(ARG(0));                    /* runtime/linux: no library teardown (can hang) */
+#endif
 }
 
 IMPORT(KERNEL32, TerminateProcess) {
     logf_("[recomp] TerminateProcess(%08X, %u)\n", ARG(0), ARG(1));
+#ifdef _WIN32
     exit((int)ARG(1));
+#else
+    ExitProcess(ARG(1));
+#endif
 }
 
 IMPORT(KERNEL32, IsProcessorFeaturePresent) { RETURN_STDCALL(1, 0); }

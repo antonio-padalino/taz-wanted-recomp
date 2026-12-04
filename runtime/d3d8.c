@@ -11,7 +11,11 @@
 #include "d3d8_shim.h"
 #include "d3d9_post.h"
 
+#ifdef _WIN32
 #define DEFAULT_D3D8 "third_party\\dxvk\\dxvk-3.1.1\\x64\\d3d8.dll"
+#else
+#define DEFAULT_D3D8 "libdxvk_d3d8.so.0"     /* DXVK-native: lib/ next to the executable (RUNPATH) */
+#endif
 
 /* ---------------------------------------------------------------- creation */
 
@@ -53,7 +57,7 @@ static void pp_from_guest(uint32_t g, D3DPRESENT_PARAMETERS *pp) {
     pp->BackBufferCount = M32(g + 12);
     pp->MultiSampleType = M32(g + 16);
     pp->SwapEffect = M32(g + 20);
-    pp->hDeviceWindow = (HWND)(uintptr_t)M32(g + 24);
+    pp->hDeviceWindow = HOST_HWND((HWND)(uintptr_t)M32(g + 24));
     pp->Windowed = M32(g + 28);
     pp->EnableAutoDepthStencil = M32(g + 32);
     pp->AutoDepthStencilFormat = M32(g + 36);
@@ -69,7 +73,7 @@ static void pp_to_guest(const D3DPRESENT_PARAMETERS *pp, uint32_t g) {
     M32(g + 12) = pp->BackBufferCount;
     M32(g + 16) = pp->MultiSampleType;
     M32(g + 20) = pp->SwapEffect;
-    M32(g + 24) = (uint32_t)(uintptr_t)pp->hDeviceWindow;
+    M32(g + 24) = (uint32_t)(uintptr_t)GUEST_HWND(pp->hDeviceWindow);
     M32(g + 28) = pp->Windowed;
     M32(g + 32) = pp->EnableAutoDepthStencil;
     M32(g + 36) = pp->AutoDepthStencilFormat;
@@ -175,17 +179,17 @@ void d3d8_CreateDevice(Ctx *c) {
     IDirect3D8 *self = com_host(c, ARG(0));
     D3DPRESENT_PARAMETERS pp;
     pp_from_guest(ARG(5), &pp);
-    game_window = pp.hDeviceWindow ? pp.hDeviceWindow : (HWND)(uintptr_t)ARG(3);
+    game_window = (HWND)(uintptr_t)(M32(ARG(5) + 24) ? M32(ARG(5) + 24) : ARG(3));   /* the guest's handle */
     apply_window_policy(&pp, game_window);
     D3DPRESENT_PARAMETERS asked = pp;
     apply_msaa(self, ARG(1), ARG(2), &pp);
     IDirect3DDevice8 *dev = NULL;
-    HRESULT r = self->lpVtbl->CreateDevice(self, ARG(1), ARG(2), (HWND)(uintptr_t)ARG(3),
+    HRESULT r = self->lpVtbl->CreateDevice(self, ARG(1), ARG(2), HOST_HWND((HWND)(uintptr_t)ARG(3)),
                                            ARG(4) | D3DCREATE_MULTITHREADED, &pp, &dev);
     if (FAILED(r) && pp.MultiSampleType != asked.MultiSampleType) {    /* retry without our multisampling */
         logf_("[d3d8] CreateDevice with multisampling failed (%08lX), retrying without\n", r);
         pp = asked;
-        r = self->lpVtbl->CreateDevice(self, ARG(1), ARG(2), (HWND)(uintptr_t)ARG(3),
+        r = self->lpVtbl->CreateDevice(self, ARG(1), ARG(2), HOST_HWND((HWND)(uintptr_t)ARG(3)),
                                        ARG(4) | D3DCREATE_MULTITHREADED, &pp, &dev);
     }
     logf_("[d3d8] CreateDevice(adapter %u, type %u, behavior %08X) -> %08lX\n", ARG(1), ARG(2), ARG(4), r);
@@ -626,7 +630,7 @@ void d3d8_Present(Ctx *c) {
         nt = 0;
     }
     draws = 0;
-    HRESULT r = self->lpVtbl->Present(self, GP(1), GP(2), (HWND)(uintptr_t)ARG(3), GP(4));
+    HRESULT r = self->lpVtbl->Present(self, GP(1), GP(2), HOST_HWND((HWND)(uintptr_t)ARG(3)), GP(4));
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     if (t_prev_end.QuadPart && nt < 600) {

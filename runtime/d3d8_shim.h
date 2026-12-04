@@ -6,6 +6,16 @@
 #include "com.h"
 #include "d3d8_gen.h"
 
+/* Window handles as Direct3D sees them: on Linux, DXVK's SDL2 backend wants the SDL_Window
+ * behind the runtime's window handle (runtime/linux/user32_host.c) */
+#ifdef _WIN32
+#define HOST_HWND(h) (h)
+#define GUEST_HWND(h) (h)
+#else
+#define HOST_HWND(h) ((h) ? (HWND)hostwin_sdl_window(h) : NULL)
+#define GUEST_HWND(h) ((h) ? hostwin_from_sdl(h) : NULL)
+#endif
+
 /* Call tracing: failures are always logged (first 200); RECOMP_D3D_TRACE=N logs every call
  * during the first N frames. Also counts draw calls for the per-frame summary. */
 void d3d8_trace(Ctx *c, const char *method, HRESULT r);

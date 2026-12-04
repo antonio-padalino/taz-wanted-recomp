@@ -1,6 +1,7 @@
 """One-command setup: from your own Taz: Wanted disc to a playable recompiled game.
 
-    python setup_game.py --disc PATH [--shortcut]
+    python setup_game.py --disc PATH [--shortcut]          (Windows)
+    python3 setup_game.py --disc PATH [--deck]             (Linux, e.g. for the Steam Deck)
 
 PATH is your disc: a raw image (.bin or its .cue), a plain .iso, or a folder with the disc's
 files (the mounted CD drive, e.g. E:\\). Nothing from the game is downloaded or shipped; the
@@ -19,11 +20,22 @@ Steps (each one is skipped when its output already exists; --clean redoes them a
   9. publish             play/                        (tools/publish_build.py)
 Then start play/launcher.exe (--shortcut also puts it on the Desktop).
 
+On Linux the same steps build the native port instead: DXVK-native (third_party/dxvk-native)
+comes before the build, and step 9 assembles dist/TazWanted (tools/package_linux.py), a
+self-contained folder with the game, the controller-friendly launcher and add_to_steam.sh.
+Copy it anywhere (on a Steam Deck: e.g. ~/Games/TazWanted) and run ./taz.sh, or ./add_to_steam.sh
+to add it to Steam. --deck sets the game to 1280x800 with player 1 on the first controller.
+
 Needs Python 3.10+ and MSYS2 (https://www.msys2.org) with, from an MSYS2 shell:
     pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \\
               mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-libiconv
 Downloads (from GitHub, into third_party/dl): DXVK 3.1.1, and unshield 1.6.2's source if no
 unshield is installed.
+
+On Linux it needs Python 3.10+, gcc, cmake, ninja and the SDL2 development files, e.g.
+    sudo apt install python3-venv gcc cmake ninja-build libsdl2-dev zlib1g-dev    (Debian, Ubuntu)
+    sudo pacman -S python gcc cmake ninja sdl2 zlib                     (Arch)
+and downloads DXVK-native 3.1.1 (and unshield 1.6.2's source if no unshield is installed).
 
 HD textures are a separate, optional step (tools/hd_textures.py, see the README).
 """
@@ -37,9 +49,12 @@ import sys
 import tarfile
 import urllib.request
 
+WINDOWS = os.name == "nt"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TAZ_EXE_SHA1 = "b457b871037b0132f3dbe6c714619f3819433c65"     # the version the seeds were made for
 DXVK = ("dxvk-3.1.1", "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-3.1.1.tar.gz")
+DXVK_NATIVE = ("dxvk-native-3.1.1", "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/"
+               "dxvk-native-3.1.1-steamrt-sniper.tar.gz")
 UNSHIELD = ("unshield-1.6.2", "https://github.com/twogood/unshield/archive/refs/tags/1.6.2.tar.gz")
 
 
@@ -98,6 +113,17 @@ def msys2():
              "mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-libiconv")
 
 
+def linux_tools():
+    """Linux: gcc, cmake, ninja and SDL2 must be installed; exits with instructions if not."""
+    missing = [t for t in ("gcc", "cmake", "ninja") if not shutil.which(t)]
+    sdl = any(os.path.exists(os.path.join(d, "SDL2", "SDL.h")) for d in ("/usr/include", "/usr/local/include"))
+    if missing or not sdl:
+        sys.exit("missing: " + ", ".join(missing + ([] if sdl else ["SDL2 development files"])) + "\n"
+                 "Install them, e.g.\n"
+                 "  sudo apt install python3-venv gcc cmake ninja-build libsdl2-dev zlib1g-dev    (Debian, Ubuntu)\n"
+                 "  sudo pacman -S python gcc cmake ninja sdl2 zlib                     (Arch)")
+
+
 def disc_image(path):
     """A .cue names its .bin; anything else is used as given."""
     if path.lower().endswith(".cue"):
@@ -112,18 +138,23 @@ def disc_image(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--disc", help="disc image (.bin/.cue/.iso) or folder with the disc's files")
-    ap.add_argument("--shortcut", action="store_true", help="put a Taz Wanted shortcut on the Desktop")
+    ap.add_argument("--shortcut", action="store_true", help="Windows: put a Taz Wanted shortcut on the Desktop")
+    ap.add_argument("--deck", action="store_true", help="Linux: set up for the Steam Deck (1280x800, controller)")
     ap.add_argument("--clean", action="store_true", help="redo every step")
     ap.add_argument("--force", action="store_true", help="continue with an unknown TAZ.EXE version")
     args = ap.parse_args()
     if sys.version_info < (3, 10):
         sys.exit("Python 3.10 or newer is needed")
-    ucrt = msys2()
-    env = dict(os.environ, PATH=ucrt + os.pathsep + os.environ.get("PATH", ""))
+    if WINDOWS:
+        ucrt = msys2()
+        env = dict(os.environ, PATH=ucrt + os.pathsep + os.environ.get("PATH", ""))
+    else:
+        linux_tools()
+        env = dict(os.environ)
     if args.clean:
         # never game/c_drive: the save game and taz.dat live there
         for d in ("game/disc_files", "game/installed", "analysis/cfg.json", "analysis/binkw32/cfg.json",
-                  "gen", "build"):
+                  "gen", "build", "dist"):
             full = p(*d.split("/"))
             if os.path.isdir(full):
                 shutil.rmtree(full)
@@ -131,7 +162,7 @@ def main():
                 os.remove(full)
 
     step(1, "Python environment")
-    py = p(".venv", "Scripts", "python.exe")
+    py = p(".venv", "Scripts", "python.exe") if WINDOWS else p(".venv", "bin", "python")
     if not os.path.exists(py):
         run([sys.executable, "-m", "venv", p(".venv")])
     run([py, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", p("requirements.txt")])
@@ -140,7 +171,8 @@ def main():
     taz = p("game", "disc_files", "TAZ.EXE")
     if not os.path.exists(taz):
         if not args.disc:
-            sys.exit("give your disc with --disc (image .bin/.cue/.iso, or a folder such as E:\\)")
+            sys.exit("give your disc with --disc (image .bin/.cue/.iso, or a folder such as "
+                     + ("E:\\)" if WINDOWS else "/run/media/cdrom)"))
         src = disc_image(args.disc)
         if os.path.isdir(src):
             shutil.copytree(src, p("game", "disc_files"), dirs_exist_ok=True)
@@ -162,7 +194,8 @@ def main():
     step(3, "installer files (unshield)")
     if not os.path.isdir(p("game", "installed")):
         unshield = shutil.which("unshield", path=env["PATH"])
-        for cand in (p("third_party", "unshield", "bin", "unshield.exe"),
+        exe = "unshield.exe" if WINDOWS else "unshield"
+        for cand in (p("third_party", "unshield", "bin", exe),
                      os.path.expandvars(r"%LOCALAPPDATA%\Programs\unshield\bin\unshield.exe")):
             if not unshield and os.path.exists(cand):
                 unshield = cand
@@ -176,7 +209,7 @@ def main():
                  "-DCMAKE_C_FLAGS=-std=gnu17", "-DBUILD_STATIC=ON", "-DUSE_OUR_OWN_MD5=ON",
                  "-DCMAKE_INSTALL_PREFIX=" + p("third_party", "unshield")], env)
             run(["cmake", "--build", bdir, "--target", "install"], env)
-            unshield = p("third_party", "unshield", "bin", "unshield.exe")
+            unshield = p("third_party", "unshield", "bin", exe)
         run([unshield, "-d", p("game", "installed"), "x", p("game", "disc_files", "SETUP", "DATA1.HDR")], env)
     else:
         print("  already extracted")
@@ -197,6 +230,10 @@ def main():
     step(6, "lifting x86 to C")
     run([py, "-I", p("tools", "lift.py"), taz, "--all", "--module",
          "game/c_drive/TazWanted/binkw32.dll:analysis/binkw32/cfg.json"])
+
+    if not WINDOWS:
+        linux_finish(py, env, args)
+        return
 
     step(7, "build")
     run(["cmake", "-S", ROOT, "-B", p("build"), "-G", "Ninja"], env)
@@ -221,6 +258,34 @@ def main():
         print(f"  shortcut: {lnk}")
 
     print("\nDone. Start the game with play\\launcher.exe" + (" or the Desktop shortcut." if args.shortcut else "."))
+
+
+def linux_finish(py, env, args):
+    """Linux steps 7-9: DXVK-native, the native build, the dist/TazWanted folder."""
+    step(7, "DXVK-native")
+    name, url = DXVK_NATIVE
+    dxvk = p("third_party", "dxvk-native")
+    if not os.path.exists(os.path.join(dxvk, "usr", "include", "dxvk", "d3d8.h")):
+        extract(download(url, name + ".tar.gz"), dxvk)
+    else:
+        print("  already there")
+
+    step(8, "build")
+    run(["cmake", "-S", ROOT, "-B", p("build"), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+         "-DDXVK_NATIVE_DIR=" + os.path.join(dxvk, "usr")], env)
+    run(["cmake", "--build", p("build")], env)
+
+    step(9, "assemble dist/TazWanted")
+    cmd = [py, "-I", p("tools", "package_linux.py"), "--build", p("build"), "--dxvk", os.path.join(dxvk, "usr"),
+           "--out", p("dist", "TazWanted"), "--with-game"]
+    if args.deck:
+        cmd.append("--deck")
+    if os.path.isdir(p("game", "textures", "hd")):
+        cmd.append("--hd-textures")
+    run(cmd)
+    print("\nDone: dist/TazWanted is the whole game. Run it with ./taz.sh from that folder; copy the\n"
+          "folder anywhere first if you like (Steam Deck: e.g. ~/Games/TazWanted), then ./add_to_steam.sh\n"
+          "adds it to Steam as a non-Steam game.")
 
 
 if __name__ == "__main__":

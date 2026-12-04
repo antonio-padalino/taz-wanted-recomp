@@ -164,7 +164,25 @@ static DWORD WINAPI watchdog(void *unused) {
     return 0;
 }
 
+#ifndef _WIN32
+#include <sys/resource.h>
+#include <unistd.h>
+/* Guest call depth maps onto the host C stack (64 MB on Windows via the linker): raise the
+ * main thread's limit and restart, since it only applies to a new process image. */
+static void ensure_big_stack(char **argv) {
+    const rlim_t want = 64u << 20;
+    struct rlimit rl;
+    if (getrlimit(RLIMIT_STACK, &rl) || rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur >= want) return;
+    if (rl.rlim_max != RLIM_INFINITY && rl.rlim_max < want) return;
+    rl.rlim_cur = want;
+    if (setrlimit(RLIMIT_STACK, &rl) == 0) execv("/proc/self/exe", argv);
+}
+#endif
+
 int main(int argc, char **argv) {
+#ifndef _WIN32
+    ensure_big_stack(argv);
+#endif
     const char *exe = argc > 1 ? argv[1] : "game/disc_files/TAZ.EXE";
     /* TazLauncher.exe starts the game with "Launched"; extra host arguments are appended */
     snprintf(g_cmdline, sizeof g_cmdline, "C:\\TazWanted\\TAZ.EXE Launched");

@@ -18,11 +18,18 @@
  * state straight through) never notices. Shaders are compiled at start-up with Windows'
  * d3dcompiler_47.dll.
  */
+#ifndef _WIN32
+#define _GNU_SOURCE                         /* dladdr */
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#ifndef _WIN32
+#include <dlfcn.h>
+#include <unistd.h>
+#endif
 
 #include <d3d9.h>
 #include <d3dcompiler.h>
@@ -145,6 +152,34 @@ static int fail(const char *what, HRESULT r) {
     return 0;
 }
 
+#ifndef _WIN32
+/* Linux has no d3dcompiler: shaders come precompiled (tools/gen_shaders.py, run on Windows,
+ * compiles every *_SRC / PS_* string of d3d9_post.c and d3d9_fx.c into runtime/linux/shaders.h) */
+#include "linux/shaders.h"
+
+typedef struct { ID3D10BlobVtbl *lpVtbl; const void *data; SIZE_T size; } StaticBlob;
+static HRESULT STDMETHODCALLTYPE blob_qi(ID3DBlob *b, REFIID riid, void **out) { *out = b; return S_OK; }
+static ULONG STDMETHODCALLTYPE blob_ref(ID3DBlob *b) { return 1; }
+static LPVOID STDMETHODCALLTYPE blob_ptr(ID3DBlob *b) { return (LPVOID)((StaticBlob *)b)->data; }
+static SIZE_T STDMETHODCALLTYPE blob_size(ID3DBlob *b) { return ((StaticBlob *)b)->size; }
+static ID3D10BlobVtbl BLOB_VTBL = {blob_qi, blob_ref, blob_ref, blob_ptr, blob_size};
+
+static ID3DBlob *compile(const char *src, const char *target) {
+    uint64_t h = 0xCBF29CE484222325ull;             /* FNV-1a of target + source */
+    for (const char *p = target; *p; p++) h = (h ^ (uint8_t)*p) * 0x100000001B3ull;
+    for (const char *p = src; *p; p++) h = (h ^ (uint8_t)*p) * 0x100000001B3ull;
+    for (size_t i = 0; i < sizeof PRECOMPILED / sizeof *PRECOMPILED; i++)
+        if (PRECOMPILED[i].hash == h) {
+            StaticBlob *b = malloc(sizeof *b);      /* tiny, kept: a handful per run */
+            b->lpVtbl = &BLOB_VTBL;
+            b->data = PRECOMPILED[i].code;
+            b->size = PRECOMPILED[i].size;
+            return (ID3DBlob *)b;
+        }
+    logf_("[post] no precompiled %s shader for this source (run tools/gen_shaders.py on Windows)\n", target);
+    return NULL;
+}
+#else
 static ID3DBlob *compile(const char *src, const char *target) {
     static HRESULT(WINAPI * fn)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO *, ID3DInclude *, LPCSTR, LPCSTR,
                                 UINT, UINT, ID3DBlob **, ID3DBlob **);
@@ -160,6 +195,7 @@ static ID3DBlob *compile(const char *src, const char *target) {
     if (err) err->lpVtbl->Release(err);
     return SUCCEEDED(r) ? code : NULL;
 }
+#endif
 
 /* ------------------------------------------------------- D3D8 compatibility mode
  * DXVK's D3D8 layer creates its D3D9 interface and switches it to "D3D8 compatibility" through
@@ -222,6 +258,36 @@ static IDirect3D9 *WINAPI create9_hook(UINT sdk) {
     return d;
 }
 
+#ifndef _WIN32
+/* Linux: libdxvk_d3d8.so imports Direct3DCreate9 dynamically, so this executable's exported
+ * definition (CMake exports it) takes precedence over libdxvk_d3d9.so's. */
+#include <dlfcn.h>
+static int create9_hooked;
+
+__attribute__((visibility("default"))) IDirect3D9 *Direct3DCreate9(UINT sdk) {
+    if (!real_create9) real_create9 = (IDirect3D9 * (*)(UINT)) dlsym(RTLD_NEXT, "Direct3DCreate9");
+    if (!real_create9) { logf_("[post] Direct3DCreate9 not found after this executable\n"); return NULL; }
+    return create9_hooked ? create9_hook(sdk) : real_create9(sdk);
+}
+
+void post_hook_d3d8(void *d3d8_module) {
+    (void)d3d8_module;
+    create9_hooked = 1;
+    logf_("[post] hooked d3d8's Direct3DCreate9\n");
+}
+
+/* is p a readable pointer to an object whose vtable lies in DXVK's d3d9 library? */
+static int object_in_d3d9(void *p) {
+    static int fds[2] = {-1, -1};
+    if (!p || ((uintptr_t)p & 7)) return 0;
+    if (fds[0] < 0 && pipe(fds)) return 0;
+    uintptr_t vt;
+    if (write(fds[1], p, sizeof vt) != sizeof vt) return 0;        /* EFAULT: not readable */
+    if (read(fds[0], &vt, sizeof vt) != sizeof vt) return 0;
+    Dl_info info;
+    return dladdr((void *)vt, &info) && info.dli_fname && strstr(info.dli_fname, "d3d9");
+}
+#else
 void post_hook_d3d8(void *d3d8_module) {
     uint8_t *base = d3d8_module;
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
@@ -254,19 +320,23 @@ static int object_in(void *p, uintptr_t base, uintptr_t size) {
     uintptr_t vt = *(uintptr_t *)p;
     return vt >= base && vt < base + size;
 }
+#endif
 
 IDirect3DDevice9 *post_device(void) { return broken ? NULL : dev; }
 int post_ready(void) { return dev && vs && ps && !broken; }
 
 int post_attach(void *d3d8_device) {
     dev = NULL;
+#ifdef _WIN32
     HMODULE m = GetModuleHandleA("d3d9.dll");
     if (!m) { logf_("[post] no d3d9.dll loaded\n"); return 0; }
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((uint8_t *)m + ((IMAGE_DOS_HEADER *)m)->e_lfanew);
     uintptr_t base = (uintptr_t)m, size = nt->OptionalHeader.SizeOfImage;
+#define object_in_d3d9(p) object_in(p, base, size)
+#endif
     for (int off = 8; off <= 64; off += 8) {
         void *p = *(void **)((uint8_t *)d3d8_device + off);
-        if (!object_in(p, base, size)) continue;
+        if (!object_in_d3d9(p)) continue;
         IDirect3DDevice9 *d = NULL;
         if (SUCCEEDED(((IUnknown *)p)->lpVtbl->QueryInterface(p, &IID_D3D9Device, (void **)&d))) {
             dev = d;

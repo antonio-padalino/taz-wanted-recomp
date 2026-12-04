@@ -2,7 +2,7 @@
 
 <h1 align="center">Taz: Wanted — Native PC Recompilation</h1>
 
-<p align="center"><b>The 2002 PC game, statically recompiled from x86 to C and rebuilt as a modern 64-bit Windows program</b><br>
+<p align="center"><b>The 2002 PC game, statically recompiled from x86 to C and rebuilt as a modern 64-bit program for Windows and Linux, Steam Deck included</b><br>
 widescreen · HD textures · ink outlines and shadows · controller support · camera options · built from your own disc</p>
 
 *Taz: Wanted* (Blitz Games, Infogrames, 2002) runs here without emulation: every function of the original
@@ -12,10 +12,13 @@ the faithful port come quality-of-life and visual extras: Hor+ widescreen, MSAA,
 HD textures, cel-shaded ink outlines, character shadows, post effects, XInput controllers and a
 modern third-person camera.
 
+The same code also builds as a native Linux program (SDL2 and DXVK-native), with a
+controller-friendly launcher and one-step setup for the Steam Deck.
+
 This repository contains **code only**: no game code, data or art. You need your own copy of the
 original PC disc; the setup builds everything from it.
 
-## Quick start
+## Quick start (Windows)
 
 1. Install [Python 3.10+](https://www.python.org) and [MSYS2](https://www.msys2.org). In an MSYS2
    shell, install the compiler and build tools:
@@ -40,6 +43,35 @@ original PC disc; the setup builds everything from it.
 Optional: HD textures (Real-ESRGAN upscales of the game's own textures, which never leave your
 PC) are made with `tools/hd_textures.py` after collecting the textures with the level tour; see
 "Level tour" and the HD textures entry under "Graphics enhancements".
+
+## Quick start (Linux and Steam Deck)
+
+SteamOS has no compiler, so for a Steam Deck you build on any Linux PC (WSL2 Ubuntu on Windows
+works too) and copy the result over.
+
+1. Install Python 3.10+, GCC, CMake, Ninja and the SDL2 and zlib development files:
+
+   ```sh
+   sudo apt install python3-venv gcc cmake ninja-build libsdl2-dev zlib1g-dev    # Debian, Ubuntu
+   sudo pacman -S python gcc cmake ninja sdl2 zlib                               # Arch
+   ```
+
+2. From this folder, point the setup at your disc (`--deck` sets the game to 1280×800 with
+   player 1 on the first controller):
+
+   ```sh
+   python3 setup_game.py --disc path/to/TazWanted.cue --deck
+   ```
+
+   The same steps as on Windows build the native Linux version and assemble `dist/TazWanted`:
+   one self-contained folder with the game, the launcher and DXVK-native.
+
+3. Copy `dist/TazWanted` where you want it (on a Deck, e.g. `~/Games/TazWanted`), then from
+   that folder run `./add_to_steam.sh` once to add it to Steam, or `./taz.sh` to play.
+
+In Steam's Game Mode the game opens a controller-friendly launcher (Play, Settings, Quit); add
+`--play` as the shortcut's launch option to skip it. L3 + R3 open the effects / camera menu. See
+"Linux and Steam Deck" for details.
 
 ## Target
 
@@ -558,6 +590,52 @@ consecutive frames (`RECOMP_WIDESCREEN_AB`).
 Cost at 1920×1080 uncapped: ≈320 fps with everything off, ≈230 fps with 8× MSAA; the ink pass
 adds nothing measurable.
 
+## Linux and Steam Deck
+
+The same lifted game code builds as a native Linux program. Only the runtime's host side
+changes: `runtime/linux` implements the Win32 calls the runtime makes on POSIX and SDL2
+(case-insensitive files under Windows paths, threads, timers, the window, keyboard and
+controllers, DirectSound over SDL audio), and Direct3D 8/9 is
+[DXVK-native](https://github.com/doitsujin/dxvk) 3.1.1, so rendering and every enhancement
+(widescreen, MSAA, HD textures, ink outlines, shadows, post effects) match the Windows build.
+Verified on a Steam Deck (SteamOS 3.9): 60 fps at 1280×800 with 8× MSAA and HD textures.
+
+**`dist/TazWanted`** (`tools/package_linux.py`, run by `setup_game.py` on Linux):
+
+| | |
+|---|---|
+| `taz` | the game (finds `lib/` next to itself) |
+| `lib/` | `libdxvk_d3d8.so.0`, `libdxvk_d3d9.so.0` |
+| `launcher`, `taz.sh` | the launcher; `taz.sh` opens it from its own folder (`--play` skips it) |
+| `add_to_steam.sh` | adds the folder, wherever it is, to Steam as a non-Steam game |
+| `settings.ini` | the runtime's settings, as on Windows |
+| `fonts/` | the launcher's fonts |
+| `game/` | your game files; the save is `game/c_drive/TazWanted/TazWanted.sav` |
+
+The folder holds everything and needs no install: move it anywhere (then run `add_to_steam.sh`
+again). Logs: `last_run.log` (game), `launcher.log`.
+
+**Launcher** (`launcher/deck_launcher.c`). Steam's Game Mode can't offer launch options for a
+non-Steam game, so the game opens a full-screen menu driven by the d-pad / stick, A and B (mouse,
+touch and keyboard work too). It is styled after the original 2002 launcher, whose picture it
+reads from your own game files. Settings edits the same `settings.ini` and `taz.dat` values as the
+Windows launcher: resolution, display mode, frame rate, widescreen and its HUD, HD textures, MSAA, texture
+filtering, shadows, ink outlines, cartoon lighting and outlines, draw distance, language, intro
+skip and player 1's controls. Optional, on Windows: `tools/launcher_art.py` upscales that picture
+with Real-ESRGAN.
+
+**Notes**
+
+- Build on a distribution whose glibc is not newer than the target's (Ubuntu 24.04 has 2.39;
+  SteamOS 3.9 has 2.43).
+- HD textures are made on Windows (`tools/hd_textures.py`). Copy `game/textures/hd` into the
+  checkout before running the setup and it goes into the package.
+- The post effects use shaders precompiled on Windows (`tools/gen_shaders.py` →
+  `runtime/linux/shaders.h`); re-run it after editing a shader.
+- Manual build: `cmake -S . -B build -G Ninja -DDXVK_NATIVE_DIR=<dxvk-native>/usr`, then
+  `tools/package_linux.py`. `-DRECOMP_ASAN=ON` builds the runtime with AddressSanitizer (run with
+  `ASAN_OPTIONS=use_sigaltstack=0`).
+
 ## Roadmap
 
 1. **Graphics** (backlog item 2). Done: the engine's own cel shading (Cartoon Lighting and
@@ -642,6 +720,8 @@ VirtualAlloc `0x40000000–0x70000000`, TEB/PEB `0x7FFDE000`, fake import addres
       self-shadowing; launcher option
 - [x] Controllers: virtual XInput pads on the engine's own analog joystick code (Xbox pads,
       Steam Deck), keyboard still active; launcher choice per player
+- [x] Native Linux and Steam Deck port: POSIX/SDL2 host layer, DXVK-native, controller-friendly
+      launcher styled after the original, one-step setup to a self-contained folder and Steam shortcut
 - [ ] Graphics, more: smoother cel shading on characters; HD textures for later levels — see Roadmap
 - [ ] Play further: tutorials and first levels, other menus, two-player
 - [ ] Remaining instructions: MMX/SSE/3DNow! (1.8%, on CPU-dispatched paths), FNSAVE/FRSTOR
@@ -652,7 +732,9 @@ VirtualAlloc `0x40000000–0x70000000`, TEB/PEB `0x7FFDE000`, fake import addres
 
 The project's own code (lifter, runtime, launcher, tools) is under the [MIT License](LICENSE).
 It does not cover the game, which stays the property of its owners, nor the third-party
-components the setup downloads (DXVK, unshield), which keep their own licenses.
+components the setup downloads (DXVK, DXVK-native, unshield), which keep their own licenses. The
+Linux launcher's fonts in `assets/fonts` (Lilita One, Varela Round) are under the SIL Open Font
+License; `runtime/linux/stb_truetype.h` is public domain.
 
 ## Legal
 

@@ -37,3 +37,6 @@ buildshots/
 
 # Your own overrides, never uploaded (local/icon.ico replaces the project icon in your builds)
 local/
+
+# Linux package (setup_game.py on Linux, tools/package_linux.py)
+dist/
