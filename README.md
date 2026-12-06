@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/taz_icon.svg" width="128" alt="whirlwind icon"></p>
+<p align="center"><img src="docs/banner.png" alt="the game's canyon sky: red mesas under a ringed cartoon sun"></p>
 
 <h1 align="center">Taz: Wanted — Native PC Recompilation</h1>
 
@@ -15,8 +15,9 @@ modern third-person camera.
 The same code also builds as a native Linux program (SDL2 and DXVK-native), with a
 controller-friendly launcher and one-step setup for the Steam Deck.
 
-This repository contains **code only**: no game code, data or art. You need your own copy of the
-original PC disc; the setup builds everything from it.
+This repository contains **code only**: no game code or data, and no game art apart from the
+banner above (one of the game's sky backgrounds). You need your own copy of the original PC disc;
+the setup builds everything from it.
 
 ## Quick start (Windows)
 
@@ -286,6 +287,9 @@ its own `settings.ini`, logging to `build/test_run.log`. Scripted keys still go 
 keyboard, so a player using the PC at the same time also steers the test run.
 
 ### Playing
+
+The README's banner (`docs/banner.png`) is made by `tools/make_banner.py` from one of the game's
+sky panoramas (its HD upscale), shown whole.
 
 Icon: `assets/taz_icon.svg`, a whirlwind on a yellow rounded tile drawn by `tools/make_icon.py`
 (original artwork) → `assets/taz_icon.ico` (`tools/svg_to_ico.py`, 16–256 px). CMake writes the
@@ -740,5 +744,7 @@ License; `runtime/linux/stb_truetype.h` is public domain.
 
 This is an unofficial fan project for preservation and research. It is not affiliated with or
 endorsed by Warner Bros., Atari (formerly Infogrames) or Blitz Games. *Taz*, *Looney Tunes* and
-*Taz: Wanted* are trademarks of their respective owners. The repository contains no code, data or
-art from the game: everything is built locally from a disc you own.
+*Taz: Wanted* are trademarks of their respective owners. The repository contains no code or data
+from the game, and no art apart from the README banner (`docs/banner.png`, one of the game's sky
+backgrounds, upscaled), shown to illustrate the project: everything else is built locally from a
+disc you own.
