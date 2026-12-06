@@ -5,15 +5,35 @@
 <p align="center"><b>The 2002 PC game, statically recompiled from x86 to C and rebuilt as a modern 64-bit program for Windows and Linux, Steam Deck included</b><br>
 widescreen · HD textures · ink outlines and shadows · controller support · camera options · built from your own disc</p>
 
-*Taz: Wanted* (Blitz Games, Infogrames, 2002) runs here without emulation: every function of the original
-`TAZ.EXE` (and its Bink video DLL) is translated to C by the lifter in `tools/`, and a runtime in
-`runtime/` stands in for Windows, Direct3D 8 (through DXVK), DirectInput and DirectSound. On top of
-the faithful port come quality-of-life and visual extras: Hor+ widescreen, MSAA, optional AI-upscaled
-HD textures, cel-shaded ink outlines, character shadows, post effects, XInput controllers and a
-modern third-person camera.
+<p align="center">
+<a href="https://github.com/antonio-padalino/taz-wanted-recomp/releases/latest"><img src="https://img.shields.io/github/v/release/antonio-padalino/taz-wanted-recomp?color=ff8c42" alt="latest release"></a>
+<img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux-38b6ff" alt="Windows x64 and Linux">
+<img src="https://img.shields.io/badge/Steam%20Deck-60%20fps-b67cff" alt="Steam Deck: 60 fps">
+<img src="https://img.shields.io/badge/license-MIT-3ddc97" alt="MIT license">
+</p>
 
-The same code also builds as a native Linux program (SDL2 and DXVK-native), with a
-controller-friendly launcher and one-step setup for the Steam Deck.
+*Taz: Wanted* (Blitz Games, Infogrames, 2002) sends the Tasmanian Devil on the run from Yosemite
+Sam's zoo, spinning through the zoo, a city, the Wild West and Tasmania and tearing down his own
+wanted posters. It was built for Windows 98 to XP: Direct3D 8, DirectInput joysticks and a 4:3
+screen. Here it runs **without emulation**: every function of the original `TAZ.EXE` (and its
+Bink video DLL) is translated to C by the lifter in `tools/`, and a runtime in `runtime/` stands
+in for Windows, Direct3D 8 (through DXVK), DirectInput and DirectSound. The same code also builds
+as a native Linux program (SDL2 and DXVK-native), with a controller-friendly launcher and
+one-step setup for the Steam Deck.
+
+On top of the faithful port comes a refresh that keeps the game's cartoon look:
+
+| | Original (2002) | This recompilation |
+|---|---|---|
+| Platform | 32-bit Windows 98 to XP | 64-bit Windows and Linux, Steam Deck included (60 fps at 1280x800) |
+| Screen | 4:3 | any resolution, Hor+ widescreen with the HUD and menus kept 4:3 |
+| Edges | aliased | up to 8x MSAA, FXAA, alpha-to-coverage, 16x anisotropic filtering |
+| Textures | as shipped | AI-upscaled 4x (Real-ESRGAN), made locally from your disc |
+| Look | Cartoon Lighting / Outlines | cel-shaded ink outlines, character shadows; F9 effects menu with presets Original, Clean, Modern and Retro: rim light, ambient occlusion, bloom, CRT scanlines... |
+| Camera | fixed distance, "string" camera | distance, field of view, follow mode and look up / down on the right stick, in the F9 menu |
+| Controllers | DirectInput joysticks | Xbox pads and the Steam Deck through XInput, keyboard and pad together, the game's own pad icons |
+| Display | fullscreen or windowed | windowed, borderless or exclusive fullscreen; frame cap or vsync |
+| Launch | `config.exe` | a new launcher for every setting and both players' controls; a controller-friendly one on the Deck |
 
 This repository contains **code only**: no game code or data, and no game art apart from the
 banner above (one of the game's sky backgrounds). You need your own copy of the original PC disc;
@@ -74,7 +94,18 @@ In Steam's Game Mode the game opens a controller-friendly launcher (Play, Settin
 `--play` as the shortcut's launch option to skip it. L3 + R3 open the effects / camera menu. See
 "Linux and Steam Deck" for details.
 
-## Target
+| Key | |
+|---|---|
+| F9 (pad: both sticks, L3 + R3) | effects and camera menu (the game gets no input while it is open; choices are saved) |
+| Page Up / Page Down (pad: right stick) | look up / down |
+| game controls | set per player in the launcher: keyboard, controller, or both |
+
+## Under the hood
+
+The rest of this page is the technical record: what the game is made of, how it is
+recompiled, and what each part of the refresh does.
+
+### Target
 
 | | |
 |---|---|
@@ -84,7 +115,7 @@ In Steam's Game Mode the game opens a controller-friendly launcher (Play, Settin
 | APIs | Direct3D 8 (COM, via `Direct3DCreate8`), DirectInput 8, DirectSound, Bink, Win32 |
 | Data | `Paks/*.pc` (625 files, 807 MB), `Videos/*.bik`, `binkw32.dll` — from `SETUP/DATA*.CAB` |
 
-## Toolchain
+### Toolchain
 
 - **MSYS2 UCRT64**: GCC, CMake, Ninja (and zlib, libiconv for unshield).
 - **unshield 1.6.2**: `setup_game.py` builds it from source into `third_party/unshield` when none
@@ -94,7 +125,7 @@ In Steam's Game Mode the game opens a controller-friendly launcher (Play, Settin
   `config/taz_seeds.txt`, and `analyze.py` with those seeds reproduces the Ghidra-seeded
   `cfg.json` byte for byte.
 
-## Pipeline
+### Pipeline
 
 What `setup_game.py` runs, step by step:
 
@@ -120,7 +151,7 @@ For DLLs, exports are seeds and the relocation table gives the exact set of code
 
 Python deps: `python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt`.
 
-## Tools
+### Tools
 
 - `tools/iso_list.py` — list / extract files from a raw MODE1/2352 CD image.
 - `tools/ghidra_scripts/ExportAnalysis.java` — export function boundaries and IAT slots.
@@ -132,7 +163,7 @@ Python deps: `python -m venv .venv && .venv/Scripts/python -m pip install -r req
   - address-taken code (vtables, callbacks, SEH handlers) from imm32 operands and data
     pointers, validated by trial decoding to reject float constants and other data.
 
-## CFG pass results (`TAZ.EXE`)
+### CFG pass results (`TAZ.EXE`)
 
 | | |
 |---|---|
@@ -146,7 +177,7 @@ Python deps: `python -m venv .venv && .venv/Scripts/python -m pip install -r req
 Notes for the lifter: code uses 3DNow! paths (`femms`), indirect calls are common (3,047),
 and 234 address-taken targets are block starts inside functions (SEH filters/handlers).
 
-## Lifter and runtime
+### Lifter and runtime
 
 ```sh
 # 5. Lift both modules to C (gen/, ignored by git). --stop stubs out functions; omit --all to
@@ -164,7 +195,7 @@ PATH=/c/msys64/ucrt64/bin:$PATH cmake --build build
 RECOMP_TRACE_IMPORTS=1 ./build/taz.exe game/disc_files/TAZ.EXE
 ```
 
-### Emulated environment
+#### Emulated environment
 
 The runtime recreates what the installer and `TazLauncher.exe` would have set up, without
 touching the host system:
@@ -198,7 +229,7 @@ an address, which is how the registry key, the `Launched` check and the CD check
   Implement an import with `IMPORT(DLL, Name) { ... RETURN_STDCALL(nargs, value); }`; the lifter
   finds it automatically. Missing imports stop the program with their name.
 
-## DirectX shims
+### DirectX shims
 
 The game's DirectX objects are host COM objects wrapped for the guest (`runtime/com.c`): each
 appears as a small guest object whose vtable entries are native method addresses
@@ -224,7 +255,7 @@ appears as a small guest object whose vtable entries are native method addresses
   `SetNotificationPositions` and crash starting a streamed sound.
 - **Bink**: the game's own `binkw32.dll` is recompiled as a second module (see below).
 
-### Multiple modules
+#### Multiple modules
 
 `lift.py --module PATH:CFG` lifts DLLs alongside the exe into one program:
 
@@ -286,7 +317,7 @@ A watchdog logs every guest thread's location when no frame is presented for 3 s
 its own `settings.ini`, logging to `build/test_run.log`. Scripted keys still go to the shared
 keyboard, so a player using the PC at the same time also steers the test run.
 
-### Playing
+#### Playing
 
 The README's banner (`docs/banner.png`) is made by `tools/make_banner.py` from one of the game's
 sky panoramas (its HD upscale), shown whole.
@@ -321,7 +352,7 @@ now `user32.c` keeps the window and exits the process at the next message pump.
 Indirect calls to code the analysis missed stop the program with the address; add it to
 `analysis_seeds.txt` (hex, one per line) and rerun `analyze.py`, `lift.py` and the build.
 
-## Launcher and settings
+### Launcher and settings
 
 `launcher/launcher.c` (target `launcher`) replaces the original `config.exe` ("Taz: Wanted
 Launcher"): resolution, display mode, frame cap, Cartoon Lighting / Cartoon Outlines, ink
@@ -358,7 +389,7 @@ logos and intro. It writes two files:
 | `0x48`, `0xD8` | player 1 / 2 controls, 0x90 bytes each: GUID (all-FF = default controls, zero = custom keyboard, else a joystick), then dwords `[4..0x11]` = Left, Right, Forward, Back, Jump, Spin, Tip-toe, Bite, Rant, Look around, Camera left, Camera right, Pause, Map as DirectInput scan codes + `[0x12]` (joystick button count); `[0x14..0x21]` joystick input of each action (input code − 9: 1–32 buttons, 0x21–0x26 axes X Y Z Rx Ry Rz; for pause and map, values ≥ `[0x12]` are keys) — see Controllers |
 | `0x168` | language: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish |
 
-### Camera and interface options (F9 menu, `runtime/game_options.c`)
+#### Camera and interface options (F9 menu, `runtime/game_options.c`)
 
 `[game]` keys, live in the F9 menu (outside the visual presets):
 
@@ -381,7 +412,7 @@ Found with `RECOMP_HUD_LOG=frame` (every draw of a frame with its guest return a
 does: flag 8 at `+0x4050` of the running cutscene (`0x704D38`, see `0x4A7B10`) — the logo count
 alone did not stop it.
 
-### Level tour (for the HD textures)
+#### Level tour (for the HD textures)
 
 `RECOMP_TOUR=1` (with `RECOMP_TOUR_FRAMES`, default 600) visits every level in turn, so every
 texture the game uploads is dumped for `tools/hd_textures.py`. `RECOMP_TOUR_FROM=<level>` starts
@@ -406,7 +437,7 @@ The full game came to 7,593 dumped textures (2,385 before the tour).
 .venv/Scripts/python -I tools/hd_textures.py update
 ```
 
-### Visual effects and the F9 menu
+#### Visual effects and the F9 menu
 
 `runtime/d3d9_fx.c`, on the same D3D9 device as the ink pass. **F9** (or both sticks pressed on
 a pad) opens an overlay menu that switches every effect live and sets its strength; the game
@@ -435,7 +466,7 @@ measurable CPU change (the game is CPU-bound); the GPU work is a few full-screen
 `RECOMP_FX="preset=2"` or `"ao=2,bloom=1,..."` sets levels for test runs; `RECOMP_FX_DEBUG=1`
 shows the AO buffer.
 
-### Controllers
+#### Controllers
 
 The engine has full DirectInput joystick support (`0x57B0E0` enumerates game controllers into
 four slots, matched to the players by the instance GUID in `taz.dat`; `0x57BB20` reads
@@ -469,7 +500,7 @@ stay in the block (`[4..0x11]` as DIK + `[0x12]`) and the controller merges them
 engine's own keyboard buffer (`0x751438`): keyboard and pad both work. The menus accept A
 natively and show the game's own pad icons.
 
-### Graphics enhancements
+#### Graphics enhancements
 
 All in the D3D8 shim; the game code is untouched. Each was checked with before/after shots of
 consecutive frames (`RECOMP_WIDESCREEN_AB`).
@@ -594,7 +625,7 @@ consecutive frames (`RECOMP_WIDESCREEN_AB`).
 Cost at 1920×1080 uncapped: ≈320 fps with everything off, ≈230 fps with 8× MSAA; the ink pass
 adds nothing measurable.
 
-## Linux and Steam Deck
+### Linux and Steam Deck
 
 The same lifted game code builds as a native Linux program. Only the runtime's host side
 changes: `runtime/linux` implements the Win32 calls the runtime makes on POSIX and SDL2
@@ -640,7 +671,7 @@ with Real-ESRGAN.
   `tools/package_linux.py`. `-DRECOMP_ASAN=ON` builds the runtime with AddressSanitizer (run with
   `ASAN_OPTIONS=use_sigaltstack=0`).
 
-## Roadmap
+### Roadmap
 
 1. **Graphics** (backlog item 2). Done: the engine's own cel shading (Cartoon Lighting and
    Outlines were off because of our zeroed `taz.dat`), any resolution, widescreen with a 4:3
@@ -654,7 +685,7 @@ with Real-ESRGAN.
 3. **Play further**: later levels, two-player, Extras; fix what turns up.
 4. Launcher extras as features land (rebinding controller buttons; options for the outline/texture work).
 
-## Lifter test harness
+### Lifter test harness
 
 ```sh
 .venv/Scripts/python -I tools/test_lifter.py game/disc_files/TAZ.EXE --cases 64 --pairs 24
@@ -681,7 +712,7 @@ mode), and `FSIN`/`FCOS`/`FPTAN` with huge arguments (|x| ≫ 1000) differ in th
 Guest address map: stack `0x100000–0x300000`, image `0x400000`, heap `0x10000000–0x40000000`,
 VirtualAlloc `0x40000000–0x70000000`, TEB/PEB `0x7FFDE000`, fake import addresses `0xFFF00000+`.
 
-## Status
+### Status
 
 - [x] Disc unpacked, game installed, `TAZ.EXE` analysed, CFG recovered
 - [x] Lifter + runtime vertical slice: the recompiled MSVC CRT startup runs natively through
